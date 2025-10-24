@@ -10,6 +10,7 @@ class QuestionRequest(BaseModel):
 class QuestionResponse(BaseModel):
     answer: str
     session_id: str
+    status: str  # 'existing' o 'renewed'
 
 class InteractionLog(BaseModel):
     id: Optional[int] = None

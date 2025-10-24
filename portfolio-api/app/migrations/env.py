@@ -4,6 +4,10 @@ from sqlalchemy import pool
 from alembic import context
 import os
 import sys
+from dotenv import load_dotenv
+
+# Cargar variables de entorno
+load_dotenv()
 
 # Add the app directory to the path
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -13,6 +17,15 @@ from app.database import Base
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
+
+# Obtener DATABASE_URL del entorno (importante para Docker)
+database_url = os.getenv(
+    "DATABASE_URL",
+    "postgresql://portfolio_user:portfolio_pass@db:5432/portfolio_db"
+)
+
+# Sobrescribir la URL de la base de datos con la variable de entorno
+config.set_main_option("sqlalchemy.url", database_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

@@ -101,13 +101,22 @@ async def health_check():
     return {"status": "healthy", "message": "Portfolio API is running"}
 
 @router.get("/history/{session_id}")
-async def get_session_history(session_id: str, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+async def get_session_history(request: Request, session_id: str, db: Session = Depends(get_db)):
     """
     Obtiene el historial de una sesión específica
     """
     storage_service = StorageService(db)
     history = storage_service.get_session_history(session_id)
-    
+
+    # Log de acceso al historial
+    log_interaction(
+        session_id=session_id,
+        ip=request.client.host,
+        question="Historial de sesión solicitado",
+        answer=f"Historial de {len(history)} interacciones"
+    )
+
     return {
         "session_id": session_id,
         "history": history

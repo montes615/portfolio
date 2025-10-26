@@ -229,6 +229,10 @@ const About = () => {
                 Mi experiencia incluye llevar a equipos a adoptar mejores prácticas tecnológicas 
                 y lograr una reducción significativa en tiempos de procesamiento.
               </Description>
+              <Description>
+                Habilidades en el uso de IA para mejorar la calidad del desarrollo y el tiempo que lleva 
+                implementar nuevas funcionalidades y procesos completos.
+              </Description>
             </ExperienceCard>
 
             <ExperienceCard>
@@ -242,6 +246,7 @@ const About = () => {
                   <li><strong>Sistema de Procesos Encolados:</strong> Prevención de saturación en bases de datos</li>
                   <li><strong>Automatización Masiva:</strong> Activación de teléfonos con integración Oracle–SQL Server</li>
                   <li><strong>App Móvil B2C:</strong> React Native con carrito de compras y pagos en línea (OpenPay)</li>
+                  <li><strong>Versionamiento automático:</strong> Implementación de versionamiento automático con Git y Gitea</li>
                 </ProjectList>
               </HighlightProjects>
             </ExperienceCard>
@@ -295,10 +300,12 @@ const About = () => {
               Otros
             </CategoryTitle>
             <TechList>
-              <li>PHP</li>
+              <li>PHP (Vanilla)</li>
               <li>Linux Servers</li>
               <li>Git</li>
               <li>API Development</li>
+              <li>Docker</li>
+              <li>Docker Compose</li>
             </TechList>
           </TechCategory>
         </TechGrid>

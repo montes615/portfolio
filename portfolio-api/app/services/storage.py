@@ -34,7 +34,7 @@ class StorageService:
         """Obtiene el historial de una sesión"""
         interactions = self.db.query(Interaction).filter(
             Interaction.session_id == session_id
-        ).order_by(Interaction.timestamp.desc()).limit(limit).all()
+        ).order_by(Interaction.timestamp.asc()).limit(limit).all()
         
         return [
             InteractionLog(

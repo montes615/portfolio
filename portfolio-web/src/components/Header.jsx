@@ -140,7 +140,7 @@ const Header = () => {
   return (
     <HeaderContainer scrolled={scrolled}>
       <Nav>
-        <Logo>Joseph Silva</Logo>
+        <Logo>Joseph Juárez</Logo>
         <NavLinks isOpen={isMenuOpen}>
           <li>
             <NavLink 

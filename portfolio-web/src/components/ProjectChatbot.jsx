@@ -1,5 +1,13 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import styled, { keyframes } from 'styled-components';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { API_ENDPOINTS } from '../config/api';
+import { 
+  loadSessionId, 
+  saveSessionId, 
+  clearSession as clearStoredSession,
+} from '../utils/sessionStorage';
 
 const fadeInUp = keyframes`
   from {
@@ -68,7 +76,7 @@ const ChatContainer = styled.div`
   background: rgba(45, 55, 72, 0.3);
   border: 1px solid rgba(251, 191, 36, 0.3);
   border-radius: 20px;
-  height: 500px;
+  height: 800px;
   display: flex;
   flex-direction: column;
   backdrop-filter: blur(10px);
@@ -135,7 +143,141 @@ const MessageBubble = styled.div`
   color: ${props => props.isUser ? '#1a202c' : '#ffffff'};
   border: ${props => props.isUser ? 'none' : '1px solid rgba(251, 191, 36, 0.3)'};
   word-wrap: break-word;
-  line-height: 1.5;
+  line-height: 1.6;
+  
+  /* Estilos para Markdown */
+  p {
+    margin: 0.5rem 0;
+    &:first-child {
+      margin-top: 0;
+    }
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+  
+  /* Títulos */
+  h1, h2, h3, h4, h5, h6 {
+    color: ${props => props.isUser ? '#1a202c' : '#fbbf24'};
+    margin: 1rem 0 0.5rem 0;
+    font-weight: 700;
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+  
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.3rem; }
+  h3 { font-size: 1.1rem; }
+  
+  /* Listas */
+  ul, ol {
+    margin: 0.5rem 0;
+    padding-left: 1.5rem;
+  }
+  
+  li {
+    margin: 0.3rem 0;
+    line-height: 1.5;
+  }
+  
+  ul li::marker {
+    color: #fbbf24;
+  }
+  
+  /* Negritas */
+  strong {
+    color: ${props => props.isUser ? '#1a202c' : '#fbbf24'};
+    font-weight: 700;
+  }
+  
+  /* Cursivas */
+  em {
+    font-style: italic;
+    color: ${props => props.isUser ? '#1a202c' : '#e2e8f0'};
+  }
+  
+  /* Código inline */
+  code {
+    background: ${props => props.isUser 
+      ? 'rgba(26, 32, 44, 0.2)' 
+      : 'rgba(251, 191, 36, 0.1)'};
+    color: ${props => props.isUser ? '#1a202c' : '#fbbf24'};
+    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9em;
+  }
+  
+  /* Bloques de código */
+  pre {
+    background: ${props => props.isUser 
+      ? 'rgba(26, 32, 44, 0.3)' 
+      : 'rgba(0, 0, 0, 0.3)'};
+    padding: 1rem;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 0.5rem 0;
+    
+    code {
+      background: none;
+      padding: 0;
+      color: ${props => props.isUser ? '#1a202c' : '#e2e8f0'};
+    }
+  }
+  
+  /* Enlaces */
+  a {
+    color: ${props => props.isUser ? '#1a202c' : '#fbbf24'};
+    text-decoration: underline;
+    transition: opacity 0.2s;
+    
+    &:hover {
+      opacity: 0.8;
+    }
+  }
+  
+  /* Blockquotes */
+  blockquote {
+    border-left: 3px solid #fbbf24;
+    padding-left: 1rem;
+    margin: 0.5rem 0;
+    font-style: italic;
+    opacity: 0.9;
+  }
+  
+  /* Tablas */
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 0.5rem 0;
+    font-size: 0.9em;
+  }
+  
+  th, td {
+    border: 1px solid ${props => props.isUser 
+      ? 'rgba(26, 32, 44, 0.2)' 
+      : 'rgba(251, 191, 36, 0.2)'};
+    padding: 0.5rem;
+    text-align: left;
+  }
+  
+  th {
+    background: ${props => props.isUser 
+      ? 'rgba(26, 32, 44, 0.2)' 
+      : 'rgba(251, 191, 36, 0.1)'};
+    font-weight: 700;
+    color: ${props => props.isUser ? '#1a202c' : '#fbbf24'};
+  }
+  
+  /* Líneas horizontales */
+  hr {
+    border: none;
+    border-top: 1px solid ${props => props.isUser 
+      ? 'rgba(26, 32, 44, 0.2)' 
+      : 'rgba(251, 191, 36, 0.2)'};
+    margin: 1rem 0;
+  }
 `;
 
 const TypingIndicator = styled.div`
@@ -247,6 +389,58 @@ const QuickButton = styled.button`
     background: rgba(251, 191, 36, 0.2);
     transform: translateY(-1px);
   }
+  
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+const ResetButton = styled.button`
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 20px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  
+  &:hover {
+    background: rgba(239, 68, 68, 0.2);
+    transform: translateY(-1px);
+  }
+  
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+const SessionIndicator = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+  background: rgba(26, 32, 44, 0.3);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  
+  span {
+    color: ${props => props.hasSession ? '#10b981' : '#94a3b8'};
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    
+    &::before {
+      content: '●';
+      font-size: 0.6rem;
+    }
+  }
 `;
 
 const ProjectChatbot = () => {
@@ -262,15 +456,92 @@ const ProjectChatbot = () => {
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [sessionId, setSessionId] = useState(null);
   const messagesEndRef = useRef(null);
 
+  const sessionIdRef = useRef(sessionId);
+
+  // Cargar session_id desde localStorage al montar el componente
+  useEffect(() => {
+    const storedSessionId = loadSessionId();
+    console.log(storedSessionId)
+    if (storedSessionId) {
+      setSessionId(storedSessionId);
+    }
+  }, []);
+
+  // Guardar session_id en localStorage cada vez que cambie
+  useEffect(() => {
+    if (sessionId) {
+      saveSessionId(sessionId);
+      if (!sessionIdRef.current && sessionId) loadConversationHistory(sessionId);
+      sessionIdRef.current = sessionId;
+    }
+  }, [sessionId]);
+
+  const loadConversationHistory = async (sessionId) => {
+    try {
+      const response = await fetch(API_ENDPOINTS.HISTORY(sessionId));
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      if (data.history && Array.isArray(data.history) && data.history.length > 0) {
+        let idx = 1;
+        data.history.forEach(el => {
+          setMessages(prev => [...prev, 
+            {
+              id: Date.now() + idx++,
+              text: el.user_question,
+              isUser: true,
+              timestamp: new Date() + idx
+            }, {
+              id: Date.now() + idx++,
+              text: el.assistant_answer,
+              isUser: false,
+              timestamp: new Date() + idx
+            }
+          ])
+        });
+      }
+    } catch (error) {
+      console.error('Error al cargar el historial de conversación:', error);
+    }
+  }
+
+  // Función para limpiar la sesión
+  const clearSession = () => {
+    const cleared = clearStoredSession();
+    if (cleared) {
+      setSessionId(null);
+      console.log('🗑️ Sesión limpiada');
+    }
+  };
+
+  // Función para reiniciar la conversación
+  const handleResetConversation = () => {
+    if (window.confirm('¿Estás seguro de que quieres reiniciar la conversación? Se perderá el contexto actual.')) {
+      clearSession();
+      setMessages([
+        {
+          id: 1,
+          text: "¡Hola! 👋 Soy el asistente de proyectos de Joseph. Puedes preguntarme sobre cualquiera de sus proyectos: tecnologías utilizadas, desafíos técnicos, impacto logrado, arquitectura, y más. ¿En qué proyecto estás interesado?",
+          isUser: false,
+          timestamp: new Date()
+        }
+      ]);
+      console.log('🔄 Conversación reiniciada');
+    }
+  };
+
   const quickQuestions = [
-    "¿Cómo funciona el algoritmo 3D Bin Packing?",
-    "¿Qué tecnologías usa el sistema de procesos encolados?",
-    "¿Cuál fue el mayor desafío en la app móvil B2C?",
-    "¿Qué bases de datos maneja Joseph?",
-    "¿Cómo logró la automatización masiva?",
-    "¿Qué frameworks de Python domina?"
+    "¿Cuáles son los proyectos disponibles?",
+    "¿Qué tecnologías usa el E-commerce?",
+    "¿Cómo funciona la plataforma de aprendizaje?",
+    "¿Qué características tiene el sistema de tareas?",
+    "¿Cuál fue el mayor desafío técnico?",
+    "¿Qué stack de tecnologías se utilizó?"
   ];
 
   const scrollToBottom = () => {
@@ -278,16 +549,6 @@ const ProjectChatbot = () => {
   };
 
   useEffect(scrollToBottom, [messages]);
-
-  const simulateTyping = () => {
-    setIsTyping(true);
-    // Simular tiempo de respuesta de IA (1-3 segundos)
-    const typingTime = Math.random() * 2000 + 1000;
-    
-    setTimeout(() => {
-      setIsTyping(false);
-    }, typingTime);
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -303,27 +564,57 @@ const ProjectChatbot = () => {
     setMessages(prev => [...prev, userMessage]);
     setInputValue('');
     setIsLoading(true);
-    
-    simulateTyping();
+    setIsTyping(true);
     
     try {
-      // Simular llamada a API (endpoint ficticio por ahora)
-      const response = await simulateAPICall(userMessage.text);
+      // Llamada real a la API
+      const response = await fetch(API_ENDPOINTS.ASK, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          question: userMessage.text,
+          session_id: sessionId // Enviar session_id si existe
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
       
-      setTimeout(() => {
-        const botResponse = {
-          id: Date.now() + 1,
-          text: response,
-          isUser: false,
-          timestamp: new Date()
-        };
+      // Guardar el session_id recibido para futuras peticiones
+      if (data.session_id) {
+        setSessionId(data.session_id);
         
-        setMessages(prev => [...prev, botResponse]);
-        setIsLoading(false);
-      }, Math.random() * 2000 + 1000);
+        // Log del estado de la sesión
+        if (data.status === 'renewed') {
+          console.log('🆕 Nueva sesión creada:', data.session_id);
+        } else if (data.status === 'existing') {
+          console.log('♻️ Sesión existente mantenida:', data.session_id);
+        }
+      }
+      
+      setIsTyping(false);
+      
+      const botResponse = {
+        id: Date.now() + 1,
+        text: data.answer,
+        isUser: false,
+        timestamp: new Date(),
+        status: data.status // 'renewed' o 'existing'
+      };
+      
+      setMessages(prev => [...prev, botResponse]);
+      setIsLoading(false);
       
     } catch (error) {
+      console.error('Error al llamar a la API:', error);
+      setIsTyping(false);
       setIsLoading(false);
+      
       const errorResponse = {
         id: Date.now() + 1,
         text: "Lo siento, hubo un problema al procesar tu pregunta. Por favor, intenta de nuevo o contacta directamente a Joseph.",
@@ -332,38 +623,6 @@ const ProjectChatbot = () => {
       };
       setMessages(prev => [...prev, errorResponse]);
     }
-  };
-
-  const simulateAPICall = async (question) => {
-    // Simulación de respuestas inteligentes basadas en palabras clave
-    const lowerQuestion = question.toLowerCase();
-    
-    if (lowerQuestion.includes('3d bin packing') || lowerQuestion.includes('empaquetado')) {
-      return "El algoritmo 3D Bin Packing de Joseph es una solución optimizada para el problema de empaquetado tridimensional. Utiliza algoritmos heurísticos avanzados para minimizar el desperdicio de espacio en contenedores, logrando una reducción del 35% en desperdicio. Está implementado en Python con optimizaciones de performance y maneja restricciones de peso, volumen y orientación de objetos.";
-    }
-    
-    if (lowerQuestion.includes('procesos encolados') || lowerQuestion.includes('cola')) {
-      return "El sistema de procesos encolados está construido con Python, FastAPI, Redis como broker de mensajes y PostgreSQL. Utiliza Celery para el procesamiento asíncrono y Docker para containerización. La arquitectura previene la saturación de la base de datos distribuyendo la carga y procesando las tareas en segundo plano, logrando una mejora del 60% en tiempo de respuesta.";
-    }
-    
-    if (lowerQuestion.includes('app móvil') || lowerQuestion.includes('react native')) {
-      return "La aplicación móvil B2C está desarrollada en React Native con Node.js como backend, MongoDB para la base de datos, y OpenPay para procesamiento de pagos. Incluye funcionalidades completas de e-commerce: carrito de compras, gestión de usuarios, notificaciones push, y un sistema de pagos seguro. El mayor desafío fue optimizar el rendimiento para grandes catálogos de productos.";
-    }
-    
-    if (lowerQuestion.includes('bases de datos') || lowerQuestion.includes('sql')) {
-      return "Joseph maneja múltiples sistemas de bases de datos: PostgreSQL (su favorita para proyectos nuevos), MySQL, SQL Server y Oracle. Tiene experiencia en optimización de queries, diseño de esquemas, migración de datos, y integración entre diferentes sistemas de BD. Ha trabajado especialmente en proyectos de integración Oracle-SQL Server.";
-    }
-    
-    if (lowerQuestion.includes('automatización') || lowerQuestion.includes('teléfonos')) {
-      return "La automatización masiva de activación de teléfonos integra Oracle y SQL Server usando Python con librerías como cx_Oracle y pyodbc. El sistema procesa miles de dispositivos simultáneamente, con manejo de errores robusto y logs detallados. Redujo un proceso manual de 8 horas a solo 30 minutos, automatizando completamente la activación masiva.";
-    }
-    
-    if (lowerQuestion.includes('python') || lowerQuestion.includes('frameworks')) {
-      return "Joseph domina múltiples frameworks de Python: FastAPI para APIs modernas y rápidas, Flask para aplicaciones web ligeras, Pandas para análisis de datos, Pydantic para validación de datos, y SQLModel para ORM con tipado estático. También tiene experiencia con Celery, SQLAlchemy, y diversas librerías de ciencia de datos.";
-    }
-    
-    // Respuesta genérica para otras preguntas
-    return "Esa es una excelente pregunta sobre los proyectos de Joseph. Basándome en su experiencia de 4+ años, puedo decirte que se especializa en automatización de procesos, desarrollo de APIs con Python/FastAPI, y análisis de datos. Sus proyectos destacan por su enfoque en performance, escalabilidad y solución de problemas complejos. ¿Hay algún aspecto técnico específico que te gustaría conocer más?";
   };
 
   const handleQuickQuestion = (question) => {
@@ -390,7 +649,7 @@ const ProjectChatbot = () => {
           <ChatHeader>
             <BotAvatar>🤖</BotAvatar>
             <div>
-              <div>Asistente de Proyectos - Joseph Silva</div>
+              <div>Asistente de Proyectos - Joseph Júarez</div>
               <div style={{ fontSize: '0.9rem', opacity: 0.8 }}>
                 Especialista en Python & Automatización
               </div>
@@ -401,7 +660,15 @@ const ProjectChatbot = () => {
             {messages.map((message) => (
               <Message key={message.id} isUser={message.isUser}>
                 <MessageBubble isUser={message.isUser}>
-                  {message.text}
+                  {message.isUser ? (
+                    // Mensajes del usuario sin Markdown
+                    message.text
+                  ) : (
+                    // Mensajes del bot con Markdown
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {message.text}
+                    </ReactMarkdown>
+                  )}
                 </MessageBubble>
               </Message>
             ))}
@@ -419,6 +686,21 @@ const ProjectChatbot = () => {
           </ChatMessages>
           
           <ChatInputContainer>
+            <SessionIndicator hasSession={!!sessionId}>
+              <span>
+                {sessionId ? 'Sesión activa (contexto guardado)' : 'Nueva sesión'}
+              </span>
+              {sessionId && (
+                <ResetButton 
+                  onClick={handleResetConversation}
+                  disabled={isLoading}
+                  type="button"
+                >
+                  🔄 Reiniciar conversación
+                </ResetButton>
+              )}
+            </SessionIndicator>
+            
             <QuickQuestions>
               {quickQuestions.map((question, index) => (
                 <QuickButton
